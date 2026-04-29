@@ -144,57 +144,53 @@ END //
 DELIMITER ;
 
 
-
-
-
- SELECT j.Entry_ID, j.Entry_Date, j.Diagnosis, j.Treatment_Plan,
-        d.First_Name AS Doctor_First, d.Last_Name AS Doctor_Last,
+-- Query 1: Journal entries for a patient (3-way JOIN)
+SELECT j.Entry_ID, j.Entry_Date, j.Diagnosis, j.Treatment_Plan,
+       d.First_Name AS Doctor_First, d.Last_Name AS Doctor_Last,
        v.Reason AS Visit_Reason
- FROM Journal_Entry j
- JOIN Doctor d ON j.Doctor_ID = d.Doctor_ID
- JOIN Visit v ON j.Visit_ID = v.Visit_ID
- WHERE j.Patient_ID = 1;
+FROM Journal_Entry j
+JOIN Doctor d ON j.Doctor_ID = d.Doctor_ID
+JOIN Visit  v ON j.Visit_ID  = v.Visit_ID
+WHERE j.Patient_ID = 1
+ORDER BY j.Entry_Date DESC;
 
 
- SELECT r.Referral_ID, r.Referral_Date, r.Referred_To, r.Reason, r.Status,
-        p.First_Name AS Patient_First, p.Last_Name AS Patient_Last,
-        d.First_Name AS Doctor_First, d.Last_Name AS Doctor_Last
- FROM Referral r
- JOIN Patient p ON r.Patient_ID = p.Patient_ID
- JOIN Doctor d ON r.Doctor_ID = d.Doctor_ID
- WHERE r.Status = 'Pending';
+-- Query 2: All referrals, pending sorted first (multi-table JOIN)
+SELECT r.Referral_ID, r.Referral_Date, r.Referred_To, r.Reason, r.Status,
+       p.First_Name AS Patient_First, p.Last_Name AS Patient_Last,
+       d.First_Name AS Doctor_First, d.Last_Name AS Doctor_Last
+FROM Referral r
+JOIN Patient p ON r.Patient_ID = p.Patient_ID
+JOIN Doctor  d ON r.Doctor_ID  = d.Doctor_ID
+ORDER BY r.Status = 'Pending' DESC, r.Referral_Date DESC;
 
 
-
- SELECT d.First_Name, d.Last_Name, d.Specialization,
-        COUNT(v.Visit_ID) AS Total_Visits
- FROM Visit v
- JOIN Doctor d ON v.Doctor_ID = d.Doctor_ID
- GROUP BY d.Doctor_ID, d.First_Name, d.Last_Name, d.Specialization
- ORDER BY Total_Visits DESC;
-
-
-
- SELECT Status, COUNT(*) AS Total_Tests
- FROM Lab_Test
- GROUP BY Status;
+-- Query 3: Visits per doctor, including doctors with zero visits (LEFT JOIN + GROUP BY)
+SELECT d.First_Name, d.Last_Name, d.Specialization,
+       COUNT(v.Visit_ID) AS Total_Visits
+FROM Doctor d
+LEFT JOIN Visit v ON d.Doctor_ID = v.Doctor_ID
+GROUP BY d.Doctor_ID, d.First_Name, d.Last_Name, d.Specialization
+ORDER BY Total_Visits DESC;
 
 
+-- Query 4: Lab test status counts (Aggregation + GROUP BY)
+SELECT Status, COUNT(*) AS Total_Tests
+FROM Lab_Test
+GROUP BY Status;
 
+
+-- Query 5: Prescriptions per patient with age (LEFT JOIN + GROUP BY + Function)
 SELECT p.Patient_ID, p.First_Name, p.Last_Name,
-        COUNT(pr.Prescription_ID) AS Total_Prescriptions
- FROM Patient p
- LEFT JOIN Prescription pr ON p.Patient_ID = pr.Patient_ID
- GROUP BY p.Patient_ID, p.First_Name, p.Last_Name
- ORDER BY Total_Prescriptions DESC;
- 
- 
- 
- 
- 
- 
- 
- USE primary_care_db;
+       GetPatientAge(p.Date_of_Birth) AS Age,
+       COUNT(pr.Prescription_ID) AS Total_Prescriptions
+FROM Patient p
+LEFT JOIN Prescription pr ON p.Patient_ID = pr.Patient_ID
+GROUP BY p.Patient_ID, p.First_Name, p.Last_Name, p.Date_of_Birth
+ORDER BY Total_Prescriptions DESC;
+
+
+USE primary_care_db;
 
 INSERT INTO Doctor (First_Name, Last_Name, Specialization, License_Number, Phone, Email) VALUES
 ('Anna',    'Lindström',  'General Practice',  'LIC-10001', '070-111-2201', 'anna.lindstrom@clinic.se'),
@@ -259,6 +255,20 @@ UPDATE Journal_Entry SET
     Treatment_Plan = 'Blood test ordered. Paracetamol 500mg as needed for headaches.',
     Notes          = 'Return if symptoms worsen.'
 WHERE Visit_ID = 5;
+
+UPDATE Journal_Entry SET
+    Anamnesis      = 'Routine follow-up. Blood work reviewed with patient.',
+    Diagnosis      = 'All values within normal range.',
+    Treatment_Plan = 'Continue current medication. No changes required.',
+    Notes          = 'Next check-up in 6 months.'
+WHERE Visit_ID = 6;
+
+UPDATE Journal_Entry SET
+    Anamnesis      = 'Patient did not attend scheduled consultation.',
+    Diagnosis      = 'N/A – No-show.',
+    Treatment_Plan = 'Reschedule appointment.',
+    Notes          = 'Patient contacted by phone after missed visit.'
+WHERE Visit_ID = 7;
 
 
 INSERT INTO Referral (Referral_Date, Referred_To, Reason, Status, Patient_ID, Doctor_ID) VALUES
